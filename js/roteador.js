@@ -100,6 +100,8 @@ document.addEventListener('input', ev => {
 });
 document.addEventListener('toggle', ev => { if (ev.target.classList?.contains('assin-ed')) S.assinAberto = ev.target.open; }, true);
 document.addEventListener('change', async ev => {
+  const obraSel = ev.target.closest('[data-obra-sel]');
+  if (obraSel) { trocarObra(obraSel.value); return; }
   const of = ev.target.closest('[data-ocf]');
   if (of) { const u = new URLSearchParams(location.hash.split('?')[1] || ''); if (of.value) u.set(of.dataset.ocf, of.value); else u.delete(of.dataset.ocf);
     location.hash = '#/ocorrencias?' + u.toString(); return; }

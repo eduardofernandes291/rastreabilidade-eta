@@ -42,9 +42,12 @@ function dadosRelatorio(pr, pos, eq, ocs) {
 }
 async function telaRelatorio() {
   const pr = parametrosRel();
-  const [pos, eq, ocs, tiposOc] = await Promise.all([carregarPosicoes(), carregarEquip(),
+  const [pos, eqTudo, ocsTudo, tiposOc] = await Promise.all([carregarPosicoes(), carregarEquip(),
     pr.modo === 'ocorrencia' ? buscarTodos(() => sb.from('vw_ocorrencias').select('*').order('numero', { ascending:true })) : Promise.resolve([]),
     tiposOcorrencia()]);
+  // "Posição" já vem só desta obra (carregarPosicoes filtra); equipamento e
+  // ocorrência precisam do recorte manual (estoque é compartilhado entre obras).
+  const eq = equipDaObra(eqTudo), ocs = ocsDaObra(ocsTudo);
   const linhas = dadosRelatorio(pr, pos, eq, ocs);
   const eqPorId = Object.fromEntries(eq.map(e => [e.id, e]));
   definirFolha(pr.folha);
@@ -125,7 +128,7 @@ async function telaRelatorio() {
     </tbody></table>`;
 
   S.ultimoRel = { pr, linhas, descFiltros, eqPorId };
-  const obra = S.ref.obras[0];
+  const obra = S.obraAtual;
   return moldura('relatorio', `
     <div class="nao-imprimir">
       <div class="linha"><h1>Relatório consolidado</h1><span class="esp"></span>
@@ -213,7 +216,7 @@ function exportarCSV() {
        x.tag_local, x.posicao_descricao, x.tag_local ? '' : (x.local_armazenamento || ''), x.tag_consorcio, stInfo(x.status_codigo).nome, x.instalado_em ? fmtD(x.instalado_em) : '', x.instalado_em ? (x.instalacao_data_estimada ? 'Sim' : 'Não') : '',
        x.total_ocorrencias, x.ocorrencias_abertas, x.nota_fiscal, x.garantia_ate ? fmtD(x.garantia_ate) : '']);
   const cel = v => { const t = String(v ?? ''); return /[;"\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
-  const txt = [[`Relatório consolidado de equipamentos — ${S.ref.obras[0]?.nome || ''}`], [`Emitido em ${fmtDH(new Date().toISOString())} por ${emitidoPor()} — Filtros: ${descFiltros}`], [], cab, ...rows]
+  const txt = [[`Relatório consolidado de equipamentos — ${S.obraAtual?.nome || ''}`], [`Emitido em ${fmtDH(new Date().toISOString())} por ${emitidoPor()} — Filtros: ${descFiltros}`], [], cab, ...rows]
     .map(r => r.map(cel).join(';')).join('\r\n');
   const blob = new Blob(['\ufeff' + txt], { type: 'text/csv;charset=utf-8' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob);

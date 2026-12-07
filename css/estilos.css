@@ -14,6 +14,8 @@ button,input,select,textarea{font:inherit;color:inherit}
 header.top{position:sticky;top:0;z-index:20;background:var(--head);color:#fff;display:flex;align-items:center;gap:12px;padding:10px 16px}
 header.top .marca{font-weight:700;letter-spacing:.2px;white-space:nowrap}
 header.top .marca small{display:block;font-weight:400;color:#94a3b8;font-size:12px}
+header.top .marca .obra-sel{display:block;margin-top:2px;font-weight:400;color:#cbd5e1;font-size:12px;background:transparent;border:0;border-bottom:1px dotted #475569;padding:0 14px 1px 0;max-width:180px}
+header.top .marca .obra-sel option{color:#0f172a}
 header.top nav{display:flex;gap:4px;margin-left:auto}
 header.top nav a{color:#cbd5e1;padding:8px 12px;border-radius:8px;font-size:14px}
 header.top nav a.on,header.top nav a:hover{background:#1e293b;color:#fff}

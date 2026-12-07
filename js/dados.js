@@ -38,23 +38,46 @@ async function carregarRef() {
     S.ref = { tipos, status, fabricantes, obras, perfis, modelos };
     S.perfil = perfis.find(p => p.user_id === S.sessao.user.id) || { nome: S.sessao.user.email, papel:'leitor' };
     S.offline = false;
+    escolherObraAtual(obras);
   } catch (e) {
     const cache = semConexao(e) && carregarCacheOffline();
     if (!cache) throw e;
-    S.ref = cache.ref; S.perfil = cache.perfil; S.posicoes = cache.posicoes; S.equip = cache.equip;
+    S.ref = cache.ref; S.perfil = cache.perfil; S.equip = cache.equip;
     S.offline = true; S.offlineDesde = cache.salvo_em;
+    escolherObraAtual(cache.ref.obras);
+    S.posicoes = (cache.posicoes || []).filter(p => p.obra === S.obraAtual?.nome);
   }
 }
+
+/* ---------- obra atual (multi-obra) ----------
+   Hoje todo usuário pode ver qualquer obra; só escolhe com qual está
+   trabalhando no momento (fica salvo no navegador, por aparelho). */
+function escolherObraAtual(obras) {
+  let codigoSalvo = null;
+  try { codigoSalvo = localStorage.getItem('rastreio_obra_atual'); } catch (e) {}
+  S.obraAtual = obras.find(o => o.codigo === codigoSalvo) || obras[0] || null;
+}
+function trocarObra(codigo) {
+  const obra = S.ref.obras.find(o => o.codigo === codigo);
+  if (!obra || obra.codigo === S.obraAtual?.codigo) return;
+  S.obraAtual = obra;
+  try { localStorage.setItem('rastreio_obra_atual', obra.codigo); } catch (e) {}
+  invalidar();
+  location.hash = '#/';
+  rotear();
+}
+
 async function carregarPosicoes(forcar) {
   if (S.posicoes && !forcar) return S.posicoes;
   try {
     S.posicoes = await buscarTodos(() => sb.from('vw_posicoes').select('*')
+      .eq('obra', S.obraAtual.nome)
       .order('galeria', { ascending:true }).order('filtro_numero', { ascending:true }).order('item', { ascending:true }));
     salvarCacheOffline();
   } catch (e) {
     const cache = semConexao(e) && carregarCacheOffline();
     if (!cache) throw e;
-    S.posicoes = cache.posicoes; S.offline = true; S.offlineDesde = cache.salvo_em;
+    S.posicoes = (cache.posicoes || []).filter(p => p.obra === S.obraAtual?.nome); S.offline = true; S.offlineDesde = cache.salvo_em;
   }
   return S.posicoes;
 }
@@ -73,6 +96,15 @@ async function carregarEquip(forcar) {
   return S.equip;
 }
 function invalidar() { S.posicoes = null; S.equip = null; }
+
+/* ---------- recorte por obra ----------
+   `equipamentos` não tem obra própria (só sabe a obra quando está instalado
+   numa posição); peça em estoque é compartilhada entre obras (ainda não foi
+   pra lugar nenhum). Por isso: toda peça EM ESTOQUE aparece em qualquer obra,
+   e só as instaladas ficam restritas à obra em que a posição está. */
+function galeriasDaObra() { return new Set((S.posicoes || []).map(p => p.galeria)); }
+function equipDaObra(eq) { const g = galeriasDaObra(); return (eq || []).filter(e => !e.posicao_id || g.has(e.galeria)); }
+function ocsDaObra(ocs) { const g = galeriasDaObra(); return (ocs || []).filter(o => !o.galeria || g.has(o.galeria)); }
 
 /* ---------- cálculos ---------- */
 function resumoPos(lista) {
