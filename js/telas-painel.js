@@ -32,6 +32,7 @@ function telaLogin(erro) {
     <div class="campo"><label for="lemail">E-mail</label><input id="lemail" name="email" type="email" required autocomplete="username"></div>
     <div class="campo"><label for="lsenha">Senha</label><input id="lsenha" name="senha" type="password" required autocomplete="current-password"></div>
     <button class="bt pri" style="width:100%" type="submit">Entrar</button>
+    <div class="sub" style="margin-top:10px;font-size:12px"><a href="javascript:void 0" id="lesqueci">Esqueci minha senha</a></div>
     <div class="sub" style="margin-top:14px;font-size:12px">Acesso restrito. Peça seu login ao administrador.</div>
   </form></div>`;
   $('#flogin').onsubmit = async ev => {
@@ -41,6 +42,44 @@ function telaLogin(erro) {
     const { data, error } = await sb.auth.signInWithPassword({ email: f.get('email').trim(), password: f.get('senha') });
     if (error) return telaLogin(msgErro(error));
     S.sessao = data.session; await iniciar();
+  };
+  $('#lesqueci').onclick = () => modal('Esqueci minha senha', `<div data-erro></div>
+      <div class="info">Informe o e-mail cadastrado. Se existir uma conta com esse e-mail, enviamos um link para você criar uma senha nova.</div>
+      <div class="campo"><label>E-mail</label><input type="email" name="email" required autocomplete="username"></div>`,
+      'Enviar link', async (form, erro) => {
+        const email = new FormData(form).get('email').trim();
+        const { error: err } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+        if (err) return erro(msgErro(err));
+        toast('Se o e-mail existir, enviamos um link de recuperação. Confira também o spam.');
+        return true;
+      });
+}
+
+/* ---------- redefinir senha (após clicar no link recebido por e-mail) ---------- */
+function telaRedefinirSenha(erro) {
+  $('#app').innerHTML = `
+  <div class="login"><form id="fredefinir" autocomplete="off">
+    <h1>Nova senha</h1>
+    <div class="sub" style="margin-bottom:18px">Defina uma nova senha para sua conta.</div>
+    ${erro ? `<div class="erro">${esc(erro)}</div>` : ''}
+    <div class="campo"><label for="rs1">Nova senha (mínimo 8 caracteres)</label><input id="rs1" name="s1" type="password" required autocomplete="new-password"></div>
+    <div class="campo"><label for="rs2">Repita a nova senha</label><input id="rs2" name="s2" type="password" required autocomplete="new-password"></div>
+    <button class="bt pri" style="width:100%" type="submit">Salvar nova senha</button>
+  </form></div>`;
+  $('#fredefinir').onsubmit = async ev => {
+    ev.preventDefault();
+    const b = ev.target.querySelector('button'); b.disabled = true; const txt = b.textContent; b.textContent = 'Salvando…';
+    const f = new FormData(ev.target);
+    const reabilitar = () => { b.disabled = false; b.textContent = txt; };
+    if (f.get('s1').length < 8) { reabilitar(); return telaRedefinirSenha('A senha deve ter pelo menos 8 caracteres.'); }
+    if (f.get('s1') !== f.get('s2')) { reabilitar(); return telaRedefinirSenha('As senhas não conferem.'); }
+    const { error } = await sb.auth.updateUser({ password: f.get('s1') });
+    if (error) { reabilitar(); return telaRedefinirSenha(msgErro(error)); }
+    S.redefinindoSenha = false;
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+    location.hash = '#/';
+    toast('Senha definida com sucesso. Bem-vindo(a)!');
+    await iniciar();
   };
 }
 

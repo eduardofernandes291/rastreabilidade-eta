@@ -5,6 +5,7 @@
    ===================================================================== */
 let equipAtual = null;
 async function rotear() {
+  if (S.redefinindoSenha) return;
   if (!S.sessao) return telaLogin();
   const [rota] = location.hash.replace(/^#/, '').split('?');
   const partes = rota.split('/').filter(Boolean);
@@ -165,9 +166,17 @@ window.addEventListener('online', async () => {
   atualizarAvisoOffline();
 });
 
+/* O listener precisa existir ANTES da primeira checagem de sessão: é assim que
+   pegamos o evento PASSWORD_RECOVERY disparado quando alguém chega pelo link
+   de "esqueci minha senha" (o Supabase já cria uma sessão temporária, só para
+   isso — não deixamos isso virar um login normal, mostramos a tela de nova senha). */
+sb.auth.onAuthStateChange((ev, sessao) => {
+  if (ev === 'PASSWORD_RECOVERY') { S.sessao = sessao; S.redefinindoSenha = true; telaRedefinirSenha(); return; }
+  if (ev === 'SIGNED_OUT') { S.sessao = null; } else if (sessao) S.sessao = sessao;
+});
 (async () => {
   const { data } = await sb.auth.getSession();
+  if (S.redefinindoSenha) return;
   S.sessao = data.session;
-  sb.auth.onAuthStateChange((ev, sessao) => { if (ev === 'SIGNED_OUT') { S.sessao = null; } else if (sessao) S.sessao = sessao; });
   if (S.sessao) iniciar(); else telaLogin();
 })();
