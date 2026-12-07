@@ -26,10 +26,16 @@ async function rotear() {
     else html = await telaPainel();
     app.innerHTML = html;
     window.scrollTo(0, 0);
+    atualizarAvisoOffline();
   } catch (e) {
     console.error(e);
     if (/JWT|session|token/i.test(e.message || '')) { S.sessao = null; return telaLogin('Sua sessão expirou. Entre novamente.'); }
-    app.innerHTML = moldura('', `<div class="erro">Não foi possível carregar: ${esc(msgErro(e))}</div><button class="bt" onclick="rotear()">Tentar de novo</button>`);
+    if (semConexao(e)) {
+      app.innerHTML = moldura('', `<div class="erro">Esta tela precisa de conexão e não está disponível offline no momento.</div><a class="bt" href="#/">Voltar ao painel</a>`);
+    } else {
+      app.innerHTML = moldura('', `<div class="erro">Não foi possível carregar: ${esc(msgErro(e))}</div><button class="bt" onclick="rotear()">Tentar de novo</button>`);
+    }
+    atualizarAvisoOffline();
   }
 }
 
@@ -123,6 +129,39 @@ async function iniciar() {
   try { await carregarRef(); } catch (e) { return telaLogin('Erro ao carregar dados: ' + msgErro(e)); }
   rotear();
 }
+
+/* ---------- aviso de modo offline ----------
+   Mostra a faixa no topo quando os dados em tela vieram do cache local (sem
+   conexão no momento do carregamento) ou quando o navegador está sem rede
+   agora mesmo. Nunca libera cadastro/edição — isso continua exigindo rede. */
+function atualizarAvisoOffline() {
+  const el = document.getElementById('offline-aviso');
+  if (!el) return;
+  if (S.offline) {
+    const qdo = S.offlineDesde ? new Date(S.offlineDesde).toLocaleString('pt-BR') : '';
+    el.textContent = `Sem conexão — mostrando dados salvos${qdo ? ' em ' + qdo : ''}. Cadastros e edições exigem conexão.`;
+    el.classList.remove('hide');
+  } else if (!navigator.onLine) {
+    el.textContent = 'Sem conexão no momento — mostrando os últimos dados carregados. Cadastros e edições exigem conexão.';
+    el.classList.remove('hide');
+  } else {
+    el.classList.add('hide');
+  }
+}
+window.addEventListener('offline', atualizarAvisoOffline);
+window.addEventListener('online', async () => {
+  if (S.offline) {
+    try {
+      invalidar();
+      await carregarRef();
+      await Promise.all([carregarPosicoes(true), carregarEquip(true)]);
+      toast('Conexão restabelecida — dados atualizados.');
+      rotear();
+    } catch (e) { /* ainda sem conexão de fato (falso positivo do navegador): mantém como está */ }
+  }
+  atualizarAvisoOffline();
+});
+
 (async () => {
   const { data } = await sb.auth.getSession();
   S.sessao = data.session;

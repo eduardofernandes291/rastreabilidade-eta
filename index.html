@@ -5,12 +5,25 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0f172a">
 <title>Rastreabilidade de Equipamentos</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="img/icon-192.png">
+<link rel="apple-touch-icon" href="img/icon-192.png">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <link rel="stylesheet" href="css/estilos.css">
 </head>
 <body>
 <div id="app"></div>
 <div id="toast" class="hide"></div>
+<div id="offline-aviso" class="hide"></div>
+
+<script>
+// Registra o service worker (deixa o app abrir mesmo sem sinal, mostrando o
+// que já foi carregado antes). Se o navegador não suportar, o app continua
+// funcionando normal, só sem esse recurso extra.
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
+</script>
 
 <!--
   O app continua sendo "sem build": nada aqui é compilado ou empacotado.

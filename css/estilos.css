@@ -8,6 +8,8 @@ html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-u
 a{color:var(--acc);text-decoration:none}
 button,input,select,textarea{font:inherit;color:inherit}
 .hide{display:none!important}
+/* aviso de sem conexão / dados salvos (vem de cache local) */
+#offline-aviso{position:sticky;top:0;z-index:25;background:#92400e;color:#fff;font-size:13px;font-weight:600;text-align:center;padding:7px 12px}
 /* topo */
 header.top{position:sticky;top:0;z-index:20;background:var(--head);color:#fff;display:flex;align-items:center;gap:12px;padding:10px 16px}
 header.top .marca{font-weight:700;letter-spacing:.2px;white-space:nowrap}

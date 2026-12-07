@@ -1,0 +1,70 @@
+/* sw.js — Service Worker: guarda uma cópia do "esqueleto" do app (HTML, CSS, JS)
+   para ele continuar abrindo mesmo sem sinal nas galerias.
+
+   IMPORTANTE: isso só cacheia os arquivos do app em si. Os DADOS (posições,
+   equipamentos, ocorrências) continuam vindo do Supabase e são guardados à
+   parte, em localStorage, pelo próprio app (veja js/dados.js). Este arquivo
+   não decide nada sobre dados — só sobre o app conseguir abrir offline. */
+
+const CACHE = 'rastreio-shell-v1';
+
+const ARQUIVOS = [
+  './',
+  './index.html',
+  './manifest.webmanifest',
+  './css/estilos.css',
+  './js/config.js',
+  './js/utilidades.js',
+  './js/dados.js',
+  './js/modal.js',
+  './js/anexos.js',
+  './js/telas-painel.js',
+  './js/telas-galeria.js',
+  './js/telas-equipamento.js',
+  './js/ocorrencias.js',
+  './js/busca-estoque.js',
+  './js/relatorio.js',
+  './js/conta.js',
+  './js/roteador.js',
+  './img/icon-192.png',
+  './img/icon-512.png',
+  'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2',
+];
+
+self.addEventListener('install', ev => {
+  ev.waitUntil(
+    caches.open(CACHE)
+      .then(c => c.addAll(ARQUIVOS))
+      .then(() => self.skipWaiting())
+  );
+});
+
+self.addEventListener('activate', ev => {
+  ev.waitUntil(
+    caches.keys()
+      .then(nomes => Promise.all(nomes.filter(n => n !== CACHE).map(n => caches.delete(n))))
+      .then(() => self.clients.claim())
+  );
+});
+
+// Só mexe nos arquivos do próprio app (e no script do Supabase). Chamadas de
+// API/dados (ex.: fbeacviripkyieonzdyb.supabase.co/rest, /auth, /storage,
+// /rpc) passam direto pela rede, sem cache — dados sempre precisam ser
+// buscados de verdade (ou tratados pelo fallback em localStorage do app).
+self.addEventListener('fetch', ev => {
+  const url = ev.request.url;
+  const ehArquivoDoApp = ARQUIVOS.some(a => url.endsWith(a.replace('./', '/')) || url === a);
+  if (ev.request.method !== 'GET' || !ehArquivoDoApp) return;
+
+  ev.respondWith(
+    caches.match(ev.request).then(resp => {
+      // Serve do cache na hora (rápido, funciona offline), e atualiza o
+      // cache em segundo plano quando há conexão.
+      const atualizar = fetch(ev.request).then(novo => {
+        if (novo && novo.ok) caches.open(CACHE).then(c => c.put(ev.request, novo.clone()));
+        return novo;
+      }).catch(() => null);
+      return resp || atualizar;
+    })
+  );
+});

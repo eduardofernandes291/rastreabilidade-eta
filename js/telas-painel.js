@@ -41,8 +41,12 @@ function telaLogin(erro) {
 
 /* ---------- painel ---------- */
 async function telaPainel() {
-  const [pos, eq, oc] = await Promise.all([carregarPosicoes(), carregarEquip(), q(sb.from('ocorrencias').select('id').neq('situacao', 'ENCERRADA'))]);
-  S.ocAbertas = oc.length;
+  const [pos, eq] = await Promise.all([carregarPosicoes(), carregarEquip()]);
+  // Contagem de ocorrências abertas é uma consulta à parte (não fica no cache
+  // offline). Sem conexão, o painel continua mostrando posições/equipamentos
+  // do cache normalmente; só essa contagem fica indisponível.
+  try { S.ocAbertas = (await q(sb.from('ocorrencias').select('id').neq('situacao', 'ENCERRADA'))).length; }
+  catch (e) { if (!semConexao(e)) throw e; S.ocAbertas = null; }
   const r = resumoPos(pos);
   const conta = (tipo) => {
     const prev = pos.filter(p => p.tipos_previstos.includes(tipo)).length;
