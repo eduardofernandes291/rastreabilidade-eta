@@ -45,7 +45,7 @@ async function carregarRef() {
     S.ref = cache.ref; S.perfil = cache.perfil; S.equip = cache.equip;
     S.offline = true; S.offlineDesde = cache.salvo_em;
     escolherObraAtual(cache.ref.obras);
-    S.posicoes = (cache.posicoes || []).filter(p => p.obra === S.obraAtual?.nome);
+    S.posicoes = (cache.posicoes || []).filter(p => p.obra === S.obraAtual?.codigo);
   }
 }
 
@@ -71,13 +71,13 @@ async function carregarPosicoes(forcar) {
   if (S.posicoes && !forcar) return S.posicoes;
   try {
     S.posicoes = await buscarTodos(() => sb.from('vw_posicoes').select('*')
-      .eq('obra', S.obraAtual.nome)
+      .eq('obra', S.obraAtual.codigo)
       .order('galeria', { ascending:true }).order('filtro_numero', { ascending:true }).order('item', { ascending:true }));
     salvarCacheOffline();
   } catch (e) {
     const cache = semConexao(e) && carregarCacheOffline();
     if (!cache) throw e;
-    S.posicoes = (cache.posicoes || []).filter(p => p.obra === S.obraAtual?.nome); S.offline = true; S.offlineDesde = cache.salvo_em;
+    S.posicoes = (cache.posicoes || []).filter(p => p.obra === S.obraAtual?.codigo); S.offline = true; S.offlineDesde = cache.salvo_em;
   }
   return S.posicoes;
 }
