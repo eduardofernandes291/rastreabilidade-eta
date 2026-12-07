@@ -1,0 +1,113 @@
+/* telas-painel.js — Login, painel inicial e helpers de posição/equipamento usados em várias telas. */
+
+/* =====================================================================
+   TELAS
+   ===================================================================== */
+function moldura(ativo, conteudo) {
+  const obra = S.ref.obras[0];
+  const links = [['#/','Painel','▦','painel','Painel'],['#/g/A','Filtros','◫','filtros','Filtros'],['#/busca','Buscar','⌕','busca','Buscar'],
+    ['#/ocorrencias','Ocorrências','⚠','ocorrencias','Ocorr.'],['#/estoque','Estoque','▤','estoque','Estoque'],['#/relatorio','Relatório','▣','relatorio','Relat.'],['#/conta','Conta','◉','conta','Conta']];
+  return `
+  <header class="top">
+    <div class="marca">Rastreabilidade de Equipamentos<small>${esc(obra?.nome || '')}</small></div>
+    <nav>${links.map(l => `<a href="${l[0]}" class="${ativo === l[3] ? 'on' : ''}">${l[1]}</a>`).join('')}</nav>
+    <span class="papel" title="${esc(S.perfil.nome)}">${esc(S.perfil.papel)}</span>
+  </header>
+  <main>${conteudo}</main>
+  <nav class="baixo">${links.map(l => `<a href="${l[0]}" class="${ativo === l[3] ? 'on' : ''}"><b>${l[2]}</b>${l[4]}</a>`).join('')}</nav>`;
+}
+
+/* ---------- login ---------- */
+function telaLogin(erro) {
+  $('#app').innerHTML = `
+  <div class="login"><form id="flogin" autocomplete="on">
+    <h1>Rastreabilidade</h1>
+    <div class="sub" style="margin-bottom:18px">Gestão de válvulas, atuadores e redutores</div>
+    ${erro ? `<div class="erro">${esc(erro)}</div>` : ''}
+    <div class="campo"><label for="lemail">E-mail</label><input id="lemail" name="email" type="email" required autocomplete="username"></div>
+    <div class="campo"><label for="lsenha">Senha</label><input id="lsenha" name="senha" type="password" required autocomplete="current-password"></div>
+    <button class="bt pri" style="width:100%" type="submit">Entrar</button>
+    <div class="sub" style="margin-top:14px;font-size:12px">Acesso restrito. Peça seu login ao administrador.</div>
+  </form></div>`;
+  $('#flogin').onsubmit = async ev => {
+    ev.preventDefault();
+    const b = ev.target.querySelector('button'); b.disabled = true; b.textContent = 'Entrando…';
+    const f = new FormData(ev.target);
+    const { data, error } = await sb.auth.signInWithPassword({ email: f.get('email').trim(), password: f.get('senha') });
+    if (error) return telaLogin(msgErro(error));
+    S.sessao = data.session; await iniciar();
+  };
+}
+
+/* ---------- painel ---------- */
+async function telaPainel() {
+  const [pos, eq, oc] = await Promise.all([carregarPosicoes(), carregarEquip(), q(sb.from('ocorrencias').select('id').neq('situacao', 'ENCERRADA'))]);
+  S.ocAbertas = oc.length;
+  const r = resumoPos(pos);
+  const conta = (tipo) => {
+    const prev = pos.filter(p => p.tipos_previstos.includes(tipo)).length;
+    const inst = pos.filter(p => p.tipos_previstos.includes(tipo) && !p.tipos_pendentes.includes(tipo)).length;
+    return { prev, inst };
+  };
+  const v = conta('VALVULA'), a = conta('ATUADOR'), rd = conta('REDUTOR');
+  const defeito = eq.filter(e => DEFEITO.includes(e.status_codigo));
+  const semSn = eq.filter(e => e.sn_pendente);
+  const estoque = eq.filter(e => !e.posicao_id && e.status_codigo !== 'BAIXADO');
+  const galerias = [...new Set(pos.filter(p => p.galeria).map(p => p.galeria))];
+  const kpi = (n, de, l, cls='') => `<div class="kpi ${cls}"><div class="n">${n}${de != null ? ` <small>/ ${de}</small>` : ''}</div><div class="l">${l}</div>${de ? barra(Math.round(n*100/de)) : ''}</div>`;
+  const temAtencao = defeito.length || semSn.length || (S.ocAbertas ?? 0) > 0;
+  // "Peças com defeito" agrupadas por galeria, para o técnico escanear a sua área primeiro.
+  const defeitoPorGaleria = {};
+  defeito.forEach(e => { const g = e.galeria || 'Sem galeria'; (defeitoPorGaleria[g] ||= []).push(e); });
+  const gruposDefeito = Object.keys(defeitoPorGaleria).sort();
+  return moldura('painel', `
+    <h1>Painel</h1><div class="sub">${pos.length} posições · ${r.inst} de ${r.prev} peças instaladas (${r.pct}%)</div>
+    <h2>Instalação</h2>
+    <div class="kpis">
+      ${kpi(v.inst, v.prev, 'Válvulas')}${kpi(a.inst, a.prev, 'Atuadores')}${kpi(rd.inst, rd.prev, 'Redutores')}
+    </div>
+    <div class="${temAtencao ? 'painel-atencao' : ''}">
+      <h2>Atenção</h2>
+      <div class="kpis">
+        ${kpi(defeito.length, null, 'Com defeito / aguardando manutenção', defeito.length ? 'alerta' : '')}
+        ${kpi(semSn.length, null, 'Peças com SN pendente', semSn.length ? 'aviso' : '')}
+        ${kpi(estoque.length, null, 'Peças fora de posição (estoque)')}
+        <a href="#/ocorrencias" style="color:inherit">${kpi(S.ocAbertas ?? 0, null, 'Ocorrências abertas', S.ocAbertas ? 'aviso' : '')}</a>
+      </div>
+      ${defeito.length ? gruposDefeito.map(g => `
+        <div class="nivel">${g === 'Sem galeria' ? g : 'Galeria ' + esc(g)} · ${defeitoPorGaleria[g].length} peça(s)</div>
+        <div class="lista">${defeitoPorGaleria[g].slice(0, 15).map(linhaEquip).join('')}</div>`).join('') : ''}
+    </div>
+    <h2>Galerias</h2>
+    <div class="grade">${galerias.map(g => {
+      const rg = resumoPos(pos.filter(p => p.galeria === g));
+      return `<a class="bloco" href="#/g/${esc(g)}"><div class="t">Galeria ${esc(g)}</div>
+        <div class="m">${rg.inst} de ${rg.prev} peças · ${rg.pct}%</div>${barra(rg.pct)}
+        <div class="tags">${rg.defeito ? `<span class="tg bad">${rg.defeito} com defeito</span>` : ''}${rg.semSn ? `<span class="tg warn">${rg.semSn} sem SN</span>` : ''}</div></a>`;
+    }).join('')}</div>`);
+}
+
+function opcoesModelo(tipo, fabricanteId, atualId) {
+  const ms = (S.ref.modelos || []).filter(m => m.tipo_codigo === tipo && m.fabricante_id === fabricanteId);
+  return `<option value="">A confirmar</option>` + ms.map(m => `<option value="${m.id}" ${m.id === atualId ? 'selected' : ''}>${esc(m.nome)}</option>`).join('');
+}
+function locaisConhecidos() {
+  const padrao = ['Almoxarifado', 'Tenda 1269', 'Pipe Shop', 'Coester (assistência)'];
+  return [...new Set([...padrao, ...(S.equip || []).map(e => e.local_armazenamento).filter(Boolean)])].sort((a, b) => a.localeCompare(b));
+}
+const campoLocal = (nome, rot, valor = '') => `<div class="campo"><label>${rot}</label><input name="${nome}" list="locais" value="${esc(valor)}" placeholder="Ex.: Tenda 1269, Pipe Shop, Coester">
+  <datalist id="locais">${locaisConhecidos().map(l => `<option value="${esc(l)}">`).join('')}</datalist></div>`;
+async function gravarLocal(id, local) {
+  if (!local) return;
+  await q(sb.from('equipamentos').update({ local_armazenamento: local }).eq('id', id).select('id').single());
+}
+function linhaEquip(e) {
+  const local = e.tag_local ? `${esc(e.tag_local)} · ${esc(e.posicao_descricao || '')}` : 'Fora de posição' + (e.local_armazenamento ? ` · 📍 <b>${esc(e.local_armazenamento)}</b>` : '');
+  const cor = TIPO_COR[e.tipo_codigo] || TIPO_COR.OUTRO, ico = TIPO_ICONE[e.tipo_codigo] || TIPO_ICONE.OUTRO;
+  return `<a class="li" href="#/e/${e.id}" style="--tc:${cor}">
+    <div style="min-width:0;flex:1">
+      <div><b class="mono">${esc(e.tag_rastreio)}</b> · <span class="tipo-ico">${ico}</span>${esc(tipoNome(e.tipo_codigo))} · ${esc(e.fabricante)}</div>
+      <div class="sub">SN ${e.numero_serie ? `<b class="mono">${esc(e.numero_serie)}</b>` : '<span class="tg warn">pendente</span>'} · ${local}</div>
+      ${filtroBusca === 'conferir' && (e.sn_observacao || /^CONFERIR/.test(e.observacoes || '')) ? `<div class="sub" style="color:#92400e">${esc(!e.numero_serie ? e.sn_observacao : e.observacoes)}</div>` : ''}
+    </div>${pill(e.status_codigo)}</a>`;
+}
