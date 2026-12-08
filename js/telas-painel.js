@@ -87,11 +87,10 @@ function telaRedefinirSenha(erro) {
 async function telaPainel() {
   const [pos, eqTudo] = await Promise.all([carregarPosicoes(), carregarEquip()]);
   const eq = equipDaObra(eqTudo); // peças instaladas desta obra + todo o estoque compartilhado
-  // Contagem de ocorrências abertas é uma consulta à parte (não fica no cache
-  // offline). Sem conexão, o painel continua mostrando posições/equipamentos
-  // do cache normalmente; só essa contagem fica indisponível.
-  try { S.ocAbertas = (await q(sb.from('ocorrencias').select('id').neq('situacao', 'ENCERRADA'))).length; }
-  catch (e) { if (!semConexao(e)) throw e; S.ocAbertas = null; }
+  // Contagem de ocorrências abertas: soma o campo já trazido por peça na view
+  // (ocorrencias_abertas), olhando só para as peças desta obra (eq), em vez de
+  // uma consulta à parte sem recorte — assim cada obra vê só as suas.
+  S.ocAbertas = eq.reduce((n, e) => n + Number(e.ocorrencias_abertas || 0), 0);
   const r = resumoPos(pos);
   const conta = (tipo) => {
     const prev = pos.filter(p => p.tipos_previstos.includes(tipo)).length;
