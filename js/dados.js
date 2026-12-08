@@ -85,7 +85,7 @@ async function carregarEquip(forcar) {
   if (S.equip && !forcar) return S.equip;
   try {
     S.equip = await buscarTodos(() => sb.from('vw_equipamentos')
-      .select('id,tag_rastreio,tipo_codigo,numero_serie,sn_pendente,situacao_sn,fabricante,modelo,status_codigo,posicao_id,tag_local,tag_consorcio,galeria,filtro,posicao_descricao,instalado_em,instalacao_data_estimada,observacoes,local_armazenamento,total_ocorrencias,ocorrencias_abertas,ocorrencias_agua,garantia_ate,nota_fiscal')
+      .select('id,tag_rastreio,tipo_codigo,numero_serie,sn_pendente,situacao_sn,fabricante,modelo,status_codigo,posicao_id,tag_local,tag_consorcio,galeria,filtro,posicao_descricao,instalado_em,instalacao_data_estimada,observacoes,local_armazenamento,total_ocorrencias,ocorrencias_abertas,ocorrencias_agua,garantia_ate,nota_fiscal,obra_estoque')
       .order('tag_rastreio', { ascending:true }));
     salvarCacheOffline();
   } catch (e) {
@@ -98,12 +98,15 @@ async function carregarEquip(forcar) {
 function invalidar() { S.posicoes = null; S.equip = null; }
 
 /* ---------- recorte por obra ----------
-   `equipamentos` não tem obra própria (só sabe a obra quando está instalado
-   numa posição); peça em estoque é compartilhada entre obras (ainda não foi
-   pra lugar nenhum). Por isso: toda peça EM ESTOQUE aparece em qualquer obra,
-   e só as instaladas ficam restritas à obra em que a posição está. */
+   Peça instalada: a obra vem da posição onde está (galeria). Peça em
+   estoque: tem uma obra "dona" própria (obra_estoque, centro de custo de
+   quem comprou) — se não tiver nenhuma marcada, continua aparecendo em
+   qualquer obra (compatibilidade com o que já existia). */
 function galeriasDaObra() { return new Set((S.posicoes || []).map(p => p.galeria)); }
-function equipDaObra(eq) { const g = galeriasDaObra(); return (eq || []).filter(e => !e.posicao_id || g.has(e.galeria)); }
+function equipDaObra(eq) {
+  const g = galeriasDaObra();
+  return (eq || []).filter(e => e.posicao_id ? g.has(e.galeria) : (!e.obra_estoque || e.obra_estoque === S.obraAtual?.codigo));
+}
 function ocsDaObra(ocs) { const g = galeriasDaObra(); return (ocs || []).filter(o => !o.galeria || g.has(o.galeria)); }
 
 /* ---------- cálculos ---------- */

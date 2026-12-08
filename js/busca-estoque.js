@@ -32,7 +32,8 @@ async function telaBusca() {
 
 /* ---------- estoque ---------- */
 async function telaEstoque() {
-  const eq = await carregarEquip();
+  await carregarPosicoes();
+  const eq = equipDaObra(await carregarEquip());
   const filtroLocal = new URLSearchParams(location.hash.split('?')[1] || '').get('local') || '';
   const todosFora = eq.filter(e => !e.posicao_id && e.status_codigo !== 'BAIXADO');
   const porLocal = {}; todosFora.forEach(e => { const k = e.local_armazenamento || '(local não informado)'; porLocal[k] = (porLocal[k] || 0) + 1; });
@@ -52,6 +53,9 @@ function abrirReceber() {
       <div class="campo"><label>Tipo</label><select name="tipo">${tipos.map(t => `<option value="${t.codigo}">${esc(t.nome)}</option>`).join('')}</select></div>
       <div class="campo"><label>Fabricante</label><select name="fab">${S.ref.fabricantes.map(f => `<option value="${f.id}">${esc(f.nome)}</option>`).join('')}</select></div>
     </div>
+    ${(S.ref.obras || []).length > 1 ? `<div class="campo"><label>Obra / centro de custo</label><select name="obra_id" required>
+      ${S.ref.obras.map(o => `<option value="${o.id}" ${o.codigo === S.obraAtual?.codigo ? 'selected' : ''}>${esc(o.nome)}</option>`).join('')}
+    </select></div>` : ''}
     <div class="campo"><label>Modelo</label><select name="modelo"></select></div>
     <div class="campo"><label>SN da placa</label><input class="sninput" name="sn" autocomplete="off"><span class="dica" data-fmt></span></div>
     <label class="chk"><input type="checkbox" name="semsn"> Sem SN (placa caiu, ilegível ou não conferida)</label>
@@ -72,7 +76,7 @@ function abrirReceber() {
       const sn = (f.get('sn') || '').replace(/\s+/g, '').toUpperCase(); const semSn = f.get('semsn') === 'on';
       const n = s => (f.get(s) || '').trim() || null;
       const reg = { tipo_codigo: t, fabricante_id: f.get('fab'), modelo_id: n('modelo'), data_recebimento: n('data_recebimento'), nota_fiscal: n('nota_fiscal'),
-                    fornecedor: n('fornecedor'), garantia_ate: n('garantia_ate'), observacoes: n('observacoes'), local_armazenamento: n('local_armazenamento') };
+                    fornecedor: n('fornecedor'), garantia_ate: n('garantia_ate'), observacoes: n('observacoes'), local_armazenamento: n('local_armazenamento'), obra_id: n('obra_id') };
       if (semSn) {
         if (!n('motivo')) return erro('Informe o motivo da falta do SN.');
         Object.assign(reg, { situacao_sn: f.get('situacao'), sn_observacao: n('motivo') });

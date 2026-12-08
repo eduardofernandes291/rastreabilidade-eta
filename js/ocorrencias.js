@@ -94,7 +94,8 @@ function abrirAnexar(e, ocorrenciaId) {
     }, ligarPrevia);
 }
 async function abrirSubstituir(e) {
-  const eq = await carregarEquip();
+  await carregarPosicoes();
+  const eq = equipDaObra(await carregarEquip());
   const est = eq.filter(x => x.tipo_codigo === e.tipo_codigo && !x.posicao_id && !['BAIXADO','EM_MANUTENCAO','AGUARDANDO_MANUTENCAO','COM_DEFEITO'].includes(x.status_codigo));
   const tp = S.ref.tipos.find(t => t.codigo === e.tipo_codigo);
   const ocsAbertas = (S.ocsAtual || []);

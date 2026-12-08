@@ -148,7 +148,7 @@ async function abrirConferencia(g, n) {
 async function abrirRegistrar(posId) {
   const p = S.posicoes.find(x => x.posicao_id === posId);
   const tipos = p.tipos_pendentes.slice().sort((a,b) => TIPOS_ORDEM.indexOf(a) - TIPOS_ORDEM.indexOf(b));
-  const eq = await carregarEquip();
+  const eq = equipDaObra(await carregarEquip());
   const estoque = t => eq.filter(e => e.tipo_codigo === t && !e.posicao_id && e.status_codigo !== 'BAIXADO');
   const fabOpts = t => S.ref.fabricantes.map(f => `<option value="${f.id}" ${f.nome === FAB_PADRAO[t] ? 'selected' : ''}>${esc(f.nome)}</option>`).join('');
   const blocoTipo = (t, i) => {
