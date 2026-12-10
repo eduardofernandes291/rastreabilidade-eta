@@ -57,7 +57,14 @@ function abrirReceber() {
       ${S.ref.obras.map(o => `<option value="${o.id}" ${o.codigo === S.obraAtual?.codigo ? 'selected' : ''}>${esc(o.nome)}</option>`).join('')}
     </select></div>` : ''}
     <div class="campo"><label>Modelo</label><select name="modelo"></select></div>
-    <div class="campo"><label>SN da placa</label><input class="sninput" name="sn" autocomplete="off"><span class="dica" data-fmt></span></div>
+    <div class="campo"><label>SN da placa</label>
+      <div style="display:flex;gap:6px;align-items:center">
+        <input class="sninput" name="sn" autocomplete="off" style="flex:1">
+        <button type="button" class="bt" data-verificar-sn title="Conferir se este SN já está cadastrado">🔍</button>
+      </div>
+      <span class="dica" data-fmt></span>
+      <div data-sncheck></div>
+    </div>
     <label class="chk"><input type="checkbox" name="semsn"> Sem SN (placa caiu, ilegível ou não conferida)</label>
     <div data-semsn class="hide">
       <div class="campo"><label>Situação</label><select name="situacao">${Object.entries(SITUACAO_SN).map(([k,v]) => `<option value="${k}">${v}</option>`).join('')}</select></div>
@@ -97,5 +104,23 @@ function abrirReceber() {
         el.querySelector('[data-semsn]').classList.toggle('hide', !ev.target.checked);
         el.querySelector('[name=sn]').disabled = ev.target.checked;
       });
+      /* ---------- conferir SN já cadastrado ---------- */
+      const alvo = el.querySelector('[data-sncheck]');
+      const verificarSn = async () => {
+        const sn = el.querySelector('[name=sn]').value.replace(/\s+/g, '').toUpperCase();
+        if (!sn) { alvo.innerHTML = '<span class="dica">Digite o SN pra conferir.</span>'; return; }
+        alvo.innerHTML = '<span class="dica">Procurando…</span>';
+        let achados;
+        try { achados = await q(sb.from('vw_equipamentos')
+          .select('id,tag_rastreio,tipo_codigo,fabricante,status_codigo,posicao_id,tag_local,posicao_descricao,local_armazenamento')
+          .eq('numero_serie', sn).limit(5)); }
+        catch (e) { alvo.innerHTML = `<span class="dica" style="color:#b91c1c">Não deu pra conferir agora (${esc(e.message || 'sem conexão')}).</span>`; return; }
+        if (!achados.length) { alvo.innerHTML = '<span class="dica" style="color:#15803d">Nenhuma peça com esse SN — pode cadastrar normalmente.</span>'; return; }
+        alvo.innerHTML = `<div class="dica" style="color:#92400e;margin-bottom:4px">⚠ Já existe ${achados.length > 1 ? 'peças' : 'uma peça'} com esse SN:</div>
+          <div class="lista">${achados.map(linhaEquip).join('')}</div>`;
+      };
+      el.querySelector('[data-verificar-sn]').addEventListener('click', verificarSn);
+      el.querySelector('[name=sn]').addEventListener('blur', verificarSn);
+      el.querySelector('[name=sn]').addEventListener('input', () => { alvo.innerHTML = ''; });
     });
 }
