@@ -106,7 +106,7 @@ async function telaPainel() {
   const temAtencao = defeito.length || semSn.length || (S.ocAbertas ?? 0) > 0;
   // "Peças com defeito" agrupadas por galeria, para o técnico escanear a sua área primeiro.
   const defeitoPorGaleria = {};
-  defeito.forEach(e => { const g = e.galeria || 'Sem galeria'; (defeitoPorGaleria[g] ||= []).push(e); });
+  defeito.forEach(e => { const g = e.galeria || 'Fora de posição (estoque)'; (defeitoPorGaleria[g] ||= []).push(e); });
   const gruposDefeito = Object.keys(defeitoPorGaleria).sort();
   return moldura('painel', `
     <h1>Painel</h1><div class="sub">${pos.length} posições · ${r.inst} de ${r.prev} peças instaladas (${r.pct}%)</div>
@@ -124,7 +124,7 @@ async function telaPainel() {
       </div>
       ${defeito.length ? gruposDefeito.map(g => `
         <details${defeitoPorGaleria[g].length <= 5 ? ' open' : ''}>
-          <summary class="nivel"><span class="seta">▸</span>${g === 'Sem galeria' ? g : 'Galeria ' + esc(g)} · ${defeitoPorGaleria[g].length} peça(s)</summary>
+          <summary class="nivel"><span class="seta">▸</span>${g === 'Fora de posição (estoque)' ? g : 'Galeria ' + esc(g)} · ${defeitoPorGaleria[g].length} peça(s)</summary>
           <div class="lista">${defeitoPorGaleria[g].map(linhaEquip).join('')}</div>
         </details>`).join('') : ''}
     </div>
