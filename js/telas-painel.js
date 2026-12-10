@@ -123,8 +123,10 @@ async function telaPainel() {
         <a href="#/ocorrencias" style="color:inherit;text-decoration:none;display:block">${kpi(S.ocAbertas ?? 0, null, 'Ocorrências abertas', S.ocAbertas ? 'aviso' : '')}</a>
       </div>
       ${defeito.length ? gruposDefeito.map(g => `
-        <div class="nivel">${g === 'Sem galeria' ? g : 'Galeria ' + esc(g)} · ${defeitoPorGaleria[g].length} peça(s)</div>
-        <div class="lista">${defeitoPorGaleria[g].slice(0, 15).map(linhaEquip).join('')}</div>`).join('') : ''}
+        <details${defeitoPorGaleria[g].length <= 5 ? ' open' : ''}>
+          <summary class="nivel"><span class="seta">▸</span>${g === 'Sem galeria' ? g : 'Galeria ' + esc(g)} · ${defeitoPorGaleria[g].length} peça(s)</summary>
+          <div class="lista">${defeitoPorGaleria[g].map(linhaEquip).join('')}</div>
+        </details>`).join('') : ''}
     </div>
     <h2>Galerias</h2>
     <div class="grade">${galerias.map(g => {

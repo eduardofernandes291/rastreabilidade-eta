@@ -94,6 +94,10 @@ a.bloco:hover{border-color:var(--acc);box-shadow:0 1px 0 var(--acc)}
 .st::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c,#64748b)}
 .nivel{font-size:12px;font-weight:700;color:var(--ink2);text-transform:uppercase;letter-spacing:.6px;margin:18px 0 8px;display:flex;align-items:center;gap:8px}
 .nivel::after{content:"";flex:1;height:1px;background:var(--line)}
+summary.nivel{cursor:pointer;list-style:none;user-select:none}
+summary.nivel::-webkit-details-marker{display:none}
+summary.nivel .seta{display:inline-block;transition:transform .15s;color:var(--ink3)}
+details[open] > summary.nivel .seta{transform:rotate(90deg)}
 /* listas */
 .lista{background:var(--card);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
 .lista .li{display:flex;gap:12px;align-items:center;padding:11px 14px 11px 11px;border-bottom:1px solid var(--line);border-left:3px solid var(--tc,transparent);color:inherit}
