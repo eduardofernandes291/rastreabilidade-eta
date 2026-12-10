@@ -47,7 +47,8 @@ h2{font-size:16px;margin:22px 0 10px}
 .bt[disabled]{opacity:.55;cursor:wait}
 /* cards e kpis */
 .kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
-.kpi{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:13px 15px}
+.kpis>a{display:block;height:100%}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:13px 15px;height:100%;box-sizing:border-box}
 .kpi .n{font-size:27px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.3px}
 .kpi .n small{font-size:14px;color:var(--ink3);font-weight:500}
 .kpi .l{font-size:11.5px;color:var(--ink2);text-transform:uppercase;letter-spacing:.5px;font-weight:600;margin-top:1px}
