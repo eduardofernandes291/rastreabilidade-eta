@@ -120,7 +120,7 @@ async function telaPainel() {
         ${kpi(defeito.length, null, 'Com defeito / aguardando manutenção', defeito.length ? 'alerta' : '')}
         ${kpi(semSn.length, null, 'Peças com SN pendente', semSn.length ? 'aviso' : '')}
         ${kpi(estoque.length, null, 'Peças fora de posição (estoque)')}
-        <a href="#/ocorrencias" style="color:inherit">${kpi(S.ocAbertas ?? 0, null, 'Ocorrências abertas', S.ocAbertas ? 'aviso' : '')}</a>
+        <a href="#/ocorrencias" style="color:inherit;text-decoration:none;display:block">${kpi(S.ocAbertas ?? 0, null, 'Ocorrências abertas', S.ocAbertas ? 'aviso' : '')}</a>
       </div>
       ${defeito.length ? gruposDefeito.map(g => `
         <div class="nivel">${g === 'Sem galeria' ? g : 'Galeria ' + esc(g)} · ${defeitoPorGaleria[g].length} peça(s)</div>
