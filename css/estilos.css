@@ -85,7 +85,7 @@ a.bloco:hover{border-color:var(--acc);box-shadow:0 1px 0 var(--acc)}
 .peca .falta{color:var(--ink3);font-size:13px;font-style:italic}
 .tipo-ico{color:var(--tc,var(--ink2));font-weight:700;margin-right:3px}
 /* destaca a seção "Atenção" do painel quando há algo fora do normal */
-.painel-atencao{background:#f8fafc;border:1px solid var(--line);border-radius:var(--r);padding:12px 14px 14px;margin:10px 0 4px}
+.painel-atencao{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:var(--r);padding:12px 14px 14px;margin:10px 0 4px}
 .painel-atencao h2{margin-top:0}
 /* feedback de validação em tempo real nos formulários */
 .campo.erro input,.campo.erro select,.campo.erro textarea{border-color:var(--bad);background:#fef2f2}
