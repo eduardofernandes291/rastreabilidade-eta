@@ -1,20 +1,28 @@
 /* documentacao.js — Sinalização de documentação técnica de qualidade (FD/Databook) por peça.
    Não guarda arquivo nenhum aqui (o documento em si vai pro SharePoint) — é só um
    controle de quem já entregou, pra saber quem cobrar. Ver DOC_TECNICO_POR_TIPO em
-   config.js pra saber qual documento é esperado de cada tipo de peça. */
+   config.js pra saber qual documento é esperado de cada tipo de peça.
+
+   Status por peça (doc_tecnico_status): pendente / parcial (recebido mas incompleto,
+   ver doc_tecnico_obs) / recebido.
+   Nota fixa + data da última cobrança por fabricante+documento: tabela doc_tecnico_notas
+   (não é por peça — é o "o que falta, de modo geral, desse fabricante pra esse documento"). */
 
 let filtroDoc = { status:'pendente', doc:'', fab:'' };
 let selecaoDoc = new Set();
+
+const ROTULO_STATUS_DOC = { pendente:'Pendente', parcial:'Parcial', recebido:'Recebido' };
+const TAG_STATUS_DOC = { pendente:'bad', parcial:'warn', recebido:'ok' };
 
 async function telaDocumentacao() {
   await carregarPosicoes();
   const eqTudo = equipDaObra(await carregarEquip());
   const alvo = eqTudo.filter(e => DOC_TECNICO_POR_TIPO[e.tipo_codigo]);
   const fabricantes = [...new Set(alvo.map(e => e.fabricante))].sort();
+  const notas = await carregarDocNotas();
 
   let lista = alvo;
-  if (filtroDoc.status === 'pendente') lista = lista.filter(e => !e.doc_tecnico_recebido_em);
-  else if (filtroDoc.status === 'recebido') lista = lista.filter(e => e.doc_tecnico_recebido_em);
+  if (filtroDoc.status) lista = lista.filter(e => (e.doc_tecnico_status || 'pendente') === filtroDoc.status);
   if (filtroDoc.doc) lista = lista.filter(e => DOC_TECNICO_POR_TIPO[e.tipo_codigo] === filtroDoc.doc);
   if (filtroDoc.fab) lista = lista.filter(e => e.fabricante === filtroDoc.fab);
 
@@ -23,18 +31,25 @@ async function telaDocumentacao() {
   [...selecaoDoc].forEach(id => { if (!idsVisiveis.has(id)) selecaoDoc.delete(id); });
   const todosSelecionados = lista.length > 0 && lista.every(e => selecaoDoc.has(e.id));
 
-  const porFab = {};
-  lista.forEach(e => { (porFab[e.fabricante] ||= []).push(e); });
-  const totalPendentes = alvo.filter(e => !e.doc_tecnico_recebido_em).length;
+  // agrupa por fabricante + documento-alvo (hoje é sempre 1 documento por fabricante,
+  // mas separa mesmo assim pra não quebrar se um fabricante passar a fornecer os dois)
+  const porGrupo = {};
+  lista.forEach(e => {
+    const doc = DOC_TECNICO_POR_TIPO[e.tipo_codigo];
+    const chave = e.fabricante + '||' + doc;
+    (porGrupo[chave] ||= { fabricante:e.fabricante, doc, itens:[] }).itens.push(e);
+  });
+  const totalPendentes = alvo.filter(e => (e.doc_tecnico_status || 'pendente') === 'pendente').length;
+  const totalParciais = alvo.filter(e => e.doc_tecnico_status === 'parcial').length;
 
   return moldura('documentacao', `
     <div class="linha"><h1>Documentação técnica</h1><span class="esp"></span>
-      ${pode() && selecaoDoc.size ? `<button class="bt" data-doc-marcar="pendente">Marcar pendente (${selecaoDoc.size})</button>
-      <button class="bt pri" data-doc-marcar="recebido">Marcar recebido (${selecaoDoc.size})</button>` : ''}
+      ${pode() && selecaoDoc.size ? `<button class="bt pri" data-doc-marcar>Marcar status (${selecaoDoc.size})</button>` : ''}
     </div>
-    <div class="sub">FD (Ficha de Dados) para atuadores e redutores · Databook para válvulas. O arquivo em si fica no SharePoint — aqui é só o controle de quem já entregou. ${totalPendentes} pendente(s) no total.</div>
+    <div class="sub">FD (Ficha de Dados) para atuadores e redutores · Databook para válvulas. O arquivo em si fica no SharePoint — aqui é só o controle de quem já entregou. ${totalPendentes} pendente(s) e ${totalParciais} parcial(is) no total.</div>
     <div class="chips">
       <button class="chip ${filtroDoc.status === 'pendente' ? 'on' : ''}" data-doc-chip="status|pendente">Pendentes</button>
+      <button class="chip ${filtroDoc.status === 'parcial' ? 'on' : ''}" data-doc-chip="status|parcial">Parciais</button>
       <button class="chip ${filtroDoc.status === 'recebido' ? 'on' : ''}" data-doc-chip="status|recebido">Recebidos</button>
       <button class="chip ${filtroDoc.status === '' ? 'on' : ''}" data-doc-chip="status|">Todos</button>
     </div>
@@ -48,20 +63,28 @@ async function telaDocumentacao() {
       ${fabricantes.map(f => `<button class="chip ${filtroDoc.fab === f ? 'on' : ''}" data-doc-chip="fab|${esc(f)}">${esc(f)}</button>`).join('')}
     </div>
     ${pode() && lista.length ? `<label class="chk" style="margin-top:10px"><input type="checkbox" data-doc-sel-todos ${todosSelecionados ? 'checked' : ''}> Selecionar todas as peças visíveis (${lista.length})</label>` : ''}
-    ${lista.length ? Object.keys(porFab).sort().map(f => {
-      const pend = porFab[f].filter(e => !e.doc_tecnico_recebido_em);
-      return `<div class="linha" style="margin-top:18px"><h2 style="margin:0">${esc(f)} · ${porFab[f].length} peça(s)</h2><span class="esp"></span>
-        ${pend.length && pode() ? `<button class="bt peq" data-doc-cobranca="${esc(f)}">Gerar cobrança (${pend.length} pendente${pend.length > 1 ? 's' : ''})</button>` : ''}</div>
-        <div class="lista">${porFab[f].map(linhaDoc).join('')}</div>`;
+    ${lista.length ? Object.keys(porGrupo).sort().map(chave => {
+      const grp = porGrupo[chave];
+      const pend = grp.itens.filter(e => (e.doc_tecnico_status || 'pendente') !== 'recebido');
+      const nota = notas[chave];
+      return `<div class="linha" style="margin-top:18px;align-items:flex-start"><h2 style="margin:0">${esc(grp.fabricante)} · ${esc(DOC_TECNICO_NOME[grp.doc])} · ${grp.itens.length} peça(s)</h2><span class="esp"></span>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">
+          ${pode() ? `<button class="bt peq" data-doc-nota="${esc(grp.fabricante)}|${esc(grp.doc)}">${nota?.nota ? 'Editar nota' : 'Anotar o que falta'}</button>` : ''}
+          ${pend.length && pode() ? `<button class="bt peq" data-doc-cobranca="${esc(grp.fabricante)}|${esc(grp.doc)}">Gerar cobrança (${pend.length} pendente${pend.length > 1 ? 's' : ''})</button>` : ''}
+        </div></div>
+        ${nota?.nota || nota?.ultima_cobranca_em ? `<div class="sub" style="background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:8px 10px;margin-bottom:8px">
+          ${nota?.nota ? esc(nota.nota) : '<i>Sem nota registrada.</i>'}
+          ${nota?.ultima_cobranca_em ? `<br>Última cobrança enviada: ${fmtD(nota.ultima_cobranca_em)}` : ''}
+        </div>` : ''}
+        <div class="lista">${grp.itens.map(linhaDoc).join('')}</div>`;
     }).join('') : '<div class="lista" style="margin-top:14px"><div class="vazio">Nenhuma peça encontrada com esse filtro.</div></div>'}
   `);
 }
 
 function linhaDoc(e) {
   const doc = DOC_TECNICO_POR_TIPO[e.tipo_codigo];
-  const marcado = e.doc_tecnico_recebido_em
-    ? `<span class="tg ok">Recebido ${fmtD(e.doc_tecnico_recebido_em)}</span>`
-    : `<span class="tg bad">Pendente</span>`;
+  const status = e.doc_tecnico_status || 'pendente';
+  const marcado = `<span class="tg ${TAG_STATUS_DOC[status]}">${ROTULO_STATUS_DOC[status]}${e.doc_tecnico_recebido_em ? ' ' + fmtD(e.doc_tecnico_recebido_em) : ''}</span>`;
   return `<label class="li">
     ${pode() ? `<input type="checkbox" data-doc-check value="${e.id}" ${selecaoDoc.has(e.id) ? 'checked' : ''}>` : ''}
     <div style="min-width:0;flex:1">
@@ -71,23 +94,68 @@ function linhaDoc(e) {
   </label>`;
 }
 
-async function marcarDocTecnico(ids, recebido) {
+/* ---------- nota fixa + data de cobrança por fabricante/documento ---------- */
+async function carregarDocNotas() {
+  const linhas = await q(sb.from('doc_tecnico_notas').select('fabricante,doc_tipo,nota,ultima_cobranca_em'));
+  const porChave = {};
+  linhas.forEach(n => { porChave[n.fabricante + '||' + n.doc_tipo] = n; });
+  return porChave;
+}
+
+function abrirNotaDoc(fabricante, docTipo, notaAtual) {
+  modal(`Nota — ${fabricante} · ${DOC_TECNICO_NOME[docTipo]}`, `<div data-erro></div>
+    <div class="info">Nota fixa, não é por peça — é o resumo do que falta desse fabricante pra esse documento (ex.: "falta matéria-prima, desenho e certificado de tinta"). Some pra todas as peças desse grupo.</div>
+    <div class="campo"><label>Nota</label><textarea name="nota" rows="4">${esc(notaAtual || '')}</textarea></div>`,
+    'Salvar', async form => {
+      const nota = new FormData(form).get('nota').trim();
+      await q(sb.from('doc_tecnico_notas').upsert({ fabricante, doc_tipo:docTipo, nota: nota || null, atualizado_em: new Date().toISOString() }, { onConflict:'fabricante,doc_tipo' }).select('id'));
+      toast('Nota salva.');
+      return true;
+    });
+}
+
+/* ---------- marcar status (lote) ---------- */
+function abrirMarcarDocTecnico(ids) {
+  modal(`Marcar status (${ids.length} peça${ids.length > 1 ? 's' : ''})`, `<div data-erro></div>
+    <div class="campo"><label>Status</label>
+      <select name="status" required>
+        <option value="pendente">Pendente</option>
+        <option value="parcial" selected>Parcial (recebido, mas incompleto)</option>
+        <option value="recebido">Recebido</option>
+      </select>
+    </div>
+    <div class="campo"><label>Observação (opcional, some na peça)</label><textarea name="obs" rows="3" placeholder="Ex.: FD recebida, mas falta matéria-prima, desenho e certificado de tinta."></textarea></div>`,
+    'Salvar', async form => {
+      const f = new FormData(form);
+      await marcarDocTecnico(ids, f.get('status'), f.get('obs').trim());
+      return true;
+    });
+}
+
+async function marcarDocTecnico(ids, status, obs) {
   if (!ids.length) return;
-  await q(sb.from('equipamentos').update({ doc_tecnico_recebido_em: recebido ? hoje() : null }).in('id', ids).select('id'));
+  await q(sb.from('equipamentos').update({
+    doc_tecnico_status: status,
+    doc_tecnico_recebido_em: status === 'pendente' ? null : hoje(),
+    doc_tecnico_obs: obs || null,
+  }).in('id', ids).select('id'));
   selecaoDoc.clear(); invalidar();
-  toast(recebido ? `${ids.length} peça(s) marcada(s) como recebida(s).` : `${ids.length} peça(s) marcada(s) como pendente(s).`);
+  toast(`${ids.length} peça(s) marcada(s) como ${ROTULO_STATUS_DOC[status].toLowerCase()}.`);
   rotear();
 }
 
-function abrirCobranca(fabricante, pendentes) {
+/* ---------- cobrança ---------- */
+function abrirCobranca(fabricante, docTipo, pendentes) {
   const linhas = pendentes.map(e => `- ${e.tag_rastreio} · SN ${e.numero_serie || 'pendente'} · ${DOC_TECNICO_NOME[DOC_TECNICO_POR_TIPO[e.tipo_codigo]]}`).join('\n');
-  const texto = `Olá, ${fabricante}!\n\nSeguem as peças entregues cujo documento de qualidade ainda está pendente. Pode nos encaminhar o quanto antes?\n\n${linhas}\n\nObrigado!`;
+  const texto = `Olá, ${fabricante}!\n\nSeguem as peças entregues cujo documento de qualidade ainda está pendente ou incompleto. Pode nos encaminhar o quanto antes?\n\n${linhas}\n\nObrigado!`;
   modal(`Cobrança — ${fabricante}`, `
     <div class="campo"><label>Texto pronto pra copiar e enviar</label><textarea rows="${Math.min(18, 8 + pendentes.length)}" readonly style="font-family:var(--mono);font-size:13px">${esc(texto)}</textarea></div>
     <div class="dica">Copie e cole no e-mail ou WhatsApp do fabricante.</div>`,
-    'Copiar texto', async () => {
+    'Copiar texto e registrar data', async () => {
       try { await navigator.clipboard.writeText(texto); toast('Texto copiado.'); }
       catch (e) { toast('Não deu pra copiar automaticamente — selecione o texto e copie manualmente.'); }
+      await q(sb.from('doc_tecnico_notas').upsert({ fabricante, doc_tipo:docTipo, ultima_cobranca_em: hoje(), atualizado_em: new Date().toISOString() }, { onConflict:'fabricante,doc_tipo' }).select('id'));
+      rotear();
       return false; // mantém o modal aberto
     });
 }

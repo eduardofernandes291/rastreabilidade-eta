@@ -42,7 +42,7 @@ async function rotear() {
 }
 
 document.addEventListener('click', async ev => {
-  const t = ev.target.closest('[data-ir],[data-registrar],[data-acao],[data-chip],[data-receber],[data-senha],[data-sair],[data-pdf],[data-csv],[data-assin-padrao],[data-nome],[data-oc-foto],[data-oc-encerrar],[data-oc-data],[data-backup],[data-novo-tipo],[data-novo-modelo],[data-conferir],[data-importar-massa],[data-doc-chip],[data-doc-marcar],[data-doc-cobranca]');
+  const t = ev.target.closest('[data-ir],[data-registrar],[data-acao],[data-chip],[data-receber],[data-senha],[data-sair],[data-pdf],[data-csv],[data-assin-padrao],[data-nome],[data-oc-foto],[data-oc-encerrar],[data-oc-data],[data-backup],[data-novo-tipo],[data-novo-modelo],[data-conferir],[data-importar-massa],[data-doc-chip],[data-doc-marcar],[data-doc-cobranca],[data-doc-nota]');
   if (!t) return;
   if ('pdf' in t.dataset) return window.print();
   if ('importarMassa' in t.dataset) return abrirImportacaoMassa();
@@ -54,12 +54,17 @@ document.addEventListener('click', async ev => {
   if ('novoModelo' in t.dataset) return novoModelo();
   if (t.dataset.conferir) { const [cg, cn] = t.dataset.conferir.split('|'); return abrirConferencia(cg, cn); }
   if (t.dataset.docChip) { const [k, v] = t.dataset.docChip.split('|'); filtroDoc[k] = v || ''; return rotear(); }
-  if (t.dataset.docMarcar) return marcarDocTecnico([...selecaoDoc], t.dataset.docMarcar === 'recebido').catch(e => toast(msgErro(e)));
+  if ('docMarcar' in t.dataset) return abrirMarcarDocTecnico([...selecaoDoc]);
+  if (t.dataset.docNota) {
+    const [fabricante, docTipo] = t.dataset.docNota.split('|');
+    const notas = await carregarDocNotas();
+    return abrirNotaDoc(fabricante, docTipo, notas[fabricante + '||' + docTipo]?.nota);
+  }
   if (t.dataset.docCobranca) {
-    const fabricante = t.dataset.docCobranca;
+    const [fabricante, docTipo] = t.dataset.docCobranca.split('|');
     const eqTudo = equipDaObra(await carregarEquip());
-    const pendentes = eqTudo.filter(e => DOC_TECNICO_POR_TIPO[e.tipo_codigo] && e.fabricante === fabricante && !e.doc_tecnico_recebido_em);
-    return abrirCobranca(fabricante, pendentes);
+    const pendentes = eqTudo.filter(e => DOC_TECNICO_POR_TIPO[e.tipo_codigo] === docTipo && e.fabricante === fabricante && (e.doc_tecnico_status || 'pendente') !== 'recebido');
+    return abrirCobranca(fabricante, docTipo, pendentes);
   }
   if ('nome' in t.dataset) return modal('Alterar meu nome', `<div data-erro></div>
       <div class="info">É o nome que aparece nos relatórios, nas instalações e no histórico de alterações.</div>

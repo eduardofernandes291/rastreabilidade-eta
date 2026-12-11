@@ -85,7 +85,7 @@ async function carregarEquip(forcar) {
   if (S.equip && !forcar) return S.equip;
   try {
     S.equip = await buscarTodos(() => sb.from('vw_equipamentos')
-      .select('id,tag_rastreio,tipo_codigo,numero_serie,sn_pendente,situacao_sn,fabricante,modelo,status_codigo,posicao_id,tag_local,tag_consorcio,galeria,filtro,posicao_descricao,instalado_em,instalacao_data_estimada,observacoes,local_armazenamento,total_ocorrencias,ocorrencias_abertas,ocorrencias_agua,garantia_ate,nota_fiscal,obra_estoque,doc_tecnico_recebido_em,doc_tecnico_obs')
+      .select('id,tag_rastreio,tipo_codigo,numero_serie,sn_pendente,situacao_sn,fabricante,modelo,status_codigo,posicao_id,tag_local,tag_consorcio,galeria,filtro,posicao_descricao,instalado_em,instalacao_data_estimada,observacoes,local_armazenamento,total_ocorrencias,ocorrencias_abertas,ocorrencias_agua,garantia_ate,nota_fiscal,obra_estoque,doc_tecnico_recebido_em,doc_tecnico_obs,doc_tecnico_status')
       .order('tag_rastreio', { ascending:true }));
     salvarCacheOffline();
   } catch (e) {

@@ -103,6 +103,8 @@ async function telaPainel() {
   const semSn = eq.filter(e => e.sn_pendente);
   const estoque = eq.filter(e => !e.posicao_id && e.status_codigo !== 'BAIXADO');
   const galerias = [...new Set(pos.filter(p => p.galeria).map(p => p.galeria))];
+  // Documentação técnica (FD/Databook) pendente ou parcial, só das peças que exigem esse documento
+  const docPendente = eq.filter(e => DOC_TECNICO_POR_TIPO[e.tipo_codigo] && e.doc_tecnico_status !== 'recebido').length;
   const kpi = (n, de, l, cls='') => `<div class="kpi ${cls}"><div class="n">${n}${de != null ? ` <small>/ ${de}</small>` : ''}</div><div class="l">${l}</div>${de ? barra(Math.round(n*100/de)) : ''}</div>`;
   const temAtencao = defeito.length || semSn.length || (S.ocAbertas ?? 0) > 0;
   // "Peças com defeito" agrupadas por galeria, para o técnico escanear a sua área primeiro.
@@ -122,6 +124,7 @@ async function telaPainel() {
         ${kpi(semSn.length, null, 'Peças com SN pendente', semSn.length ? 'aviso' : '')}
         ${kpi(estoque.length, null, 'Peças fora de posição (estoque)')}
         <a href="#/ocorrencias" style="color:inherit;text-decoration:none;display:block">${kpi(S.ocAbertas ?? 0, null, 'Ocorrências abertas', S.ocAbertas ? 'aviso' : '')}</a>
+        <a href="#/documentacao" style="color:inherit;text-decoration:none;display:block">${kpi(docPendente, null, 'Doc. técnica pendente/parcial', docPendente ? 'aviso' : '')}</a>
       </div>
       ${defeito.length ? gruposDefeito.map(g => `
         <details${defeitoPorGaleria[g].length <= 5 ? ' open' : ''}>
