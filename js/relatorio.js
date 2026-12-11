@@ -21,6 +21,13 @@ function parametrosRel() {
 }
 const PROBLEMA = ['COM_DEFEITO', 'AGUARDANDO_MANUTENCAO', 'EM_MANUTENCAO'];
 function dadosRelatorio(pr, pos, eq, ocs) {
+  if (pr.modo === 'documentacao') {
+    return eq.filter(e => DOC_TECNICO_POR_TIPO[e.tipo_codigo] && (!pr.g || e.galeria === pr.g)
+      && (!pr.f || Number(String(e.filtro || '').replace(/\D/g,'')) === Number(pr.f))
+      && (!pr.tipo || e.tipo_codigo === pr.tipo) && (!pr.fab || e.fabricante === pr.fab)
+      && (!pr.sit || (e.doc_tecnico_status || 'pendente') === pr.sit))
+      .sort((a, b) => a.fabricante.localeCompare(b.fabricante) || a.tag_rastreio.localeCompare(b.tag_rastreio));
+  }
   if (pr.modo === 'ocorrencia') {
     return (ocs || []).filter(o => (!pr.g || o.galeria === pr.g) && (!pr.f || String(o.filtro_numero) === pr.f)
       && (!pr.toc || o.categoria === pr.toc) && (!pr.tipo || o.equipamento_tipo === pr.tipo)
@@ -56,6 +63,8 @@ async function telaRelatorio() {
   const sel = (nome, rot, ops) => `<div class="campo"><label>${rot}</label><select data-relf="${nome}">${ops.map(([v,l]) => `<option value="${esc(v)}" ${String(pr[nome]) === String(v) ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>`;
   const opsSit = pr.modo === 'posicao'
     ? [['','Todas'], ...Object.entries(SIT_POS).map(([k,[l]]) => [k, l])]
+    : pr.modo === 'documentacao'
+    ? [['','Todos'], ['pendente','Pendente'], ['parcial','Parcial'], ['recebido','Recebido']]
     : [['','Todos'], ['PROBLEMA','⚠ Com problema (defeito, aguardando ou em manutenção)'], ['COM_OC','Com ocorrência aberta'],
        ...S.ref.status.map(s => [s.codigo, s.nome]), ['SN_PENDENTE','SN pendente'], ['FORA','Fora de posição']];
 
@@ -77,6 +86,13 @@ async function telaRelatorio() {
       [linhas.length, 'Ocorrências'], [linhas.filter(o => o.situacao !== 'ENCERRADA').length, 'Abertas / em andamento'],
       [linhas.filter(o => o.situacao === 'ENCERRADA').length, 'Encerradas'], [linhas.filter(o => o.data_a_confirmar).length, 'Data a confirmar'],
       [pecas.length, 'Peças envolvidas'], [pecas.filter(e => e.posicao_id).length, 'Hoje instaladas'], [pecas.filter(e => !e.posicao_id).length, 'Hoje fora de posição']);
+  }
+  if (pr.modo === 'documentacao') {
+    kp.splice(0, kp.length,
+      [linhas.length, 'Peças (FD/Databook)'],
+      [linhas.filter(e => (e.doc_tecnico_status || 'pendente') === 'pendente').length, 'Pendentes'],
+      [linhas.filter(e => e.doc_tecnico_status === 'parcial').length, 'Parciais'],
+      [linhas.filter(e => e.doc_tecnico_status === 'recebido').length, 'Recebidos']);
   }
   const descFiltros = [pr.g && 'Galeria ' + pr.g, pr.f && 'Filtro ' + (pr.g || '') + String(pr.f).padStart(2,'0'), pr.tipo && tipoNome(pr.tipo),
     pr.modo === 'ocorrencia' && pr.toc && (tiposOc.find(t => t.codigo === pr.toc)?.nome || pr.toc),
@@ -106,7 +122,18 @@ async function telaRelatorio() {
       <td><span class="s sit"><i style="--c:${esc(st.cor)}"></i>${esc(st.nome)}</span></td>
       <td>${esc(o.titulo)}${o.acao_tomada ? '<span class="s">Ação: ' + esc(o.acao_tomada) + '</span>' : ''}</td></tr>`; }).join('')}
     </tbody></table>`;
-  const tabela = pr.modo === 'ocorrencia' ? tabelaOc() : pr.modo === 'posicao' ? `
+  const tabelaDoc = () => `
+    <table class="rel"><thead><tr><th>TAG rastreio</th><th>Tipo</th><th>Fabricante</th><th>SN</th><th>Documento</th><th>Status</th><th>Data</th><th>Observação</th><th>Localização</th></tr></thead><tbody>
+    ${linhas.map(e => { const doc = DOC_TECNICO_POR_TIPO[e.tipo_codigo]; const st = e.doc_tecnico_status || 'pendente'; return `<tr>
+      <td class="sn">${esc(e.tag_rastreio)}</td><td>${esc(tipoNome(e.tipo_codigo))}</td><td>${esc(e.fabricante)}</td>
+      <td class="sn">${e.numero_serie ? esc(e.numero_serie) : '<span class="fl">pendente</span>'}</td>
+      <td>${esc(DOC_TECNICO_NOME[doc])}</td>
+      <td><span class="s sit"><i style="--c:${esc(COR_STATUS_DOC[st])}"></i>${esc(ROTULO_STATUS_DOC[st])}</span></td>
+      <td>${e.doc_tecnico_recebido_em ? fmtD(e.doc_tecnico_recebido_em) : '—'}</td>
+      <td>${esc(e.doc_tecnico_obs || '—')}</td>
+      <td>${e.tag_local ? esc(e.tag_local) : '<span class="fl">fora de posição</span>'}</td></tr>`; }).join('')}
+    </tbody></table>`;
+  const tabela = pr.modo === 'documentacao' ? tabelaDoc() : pr.modo === 'ocorrencia' ? tabelaOc() : pr.modo === 'posicao' ? `
     <table class="rel"><thead><tr><th class="rx">Gal.</th><th class="rx">Filtro</th><th>Item</th><th>Posição</th><th>TAG local</th><th class="rx">TAG CEDAE</th>
       <th>Válvula (SN)</th><th>Atuador (SN)</th><th>Redutor (SN)</th><th>Situação</th><th>Ocorr.</th></tr></thead><tbody>
     ${linhas.map(p => { const [sl, sc] = SIT_POS[situacaoPos(p)]; return `<tr>
@@ -117,16 +144,18 @@ async function telaRelatorio() {
       <td>${Number(p.ocorrencias_abertas) || '—'}</td></tr>`; }).join('')}
     </tbody></table>` : `
     <table class="rel"><thead><tr><th>TAG rastreio</th><th>Tipo</th><th>Fabricante / modelo</th><th>SN</th><th>Localização</th><th class="rx">TAG CEDAE</th>
-      <th>Status</th><th>Instalado em</th><th>Ocorr. (abertas)</th><th>NF</th></tr></thead><tbody>
-    ${linhas.map(e => { const s = stInfo(e.status_codigo); return `<tr>
+      <th>Status</th><th>Instalado em</th><th>Ocorr. (abertas)</th><th>NF</th><th>Doc. técnica</th></tr></thead><tbody>
+    ${linhas.map(e => { const s = stInfo(e.status_codigo); const doc = DOC_TECNICO_POR_TIPO[e.tipo_codigo]; const dst = e.doc_tecnico_status || 'pendente'; return `<tr>
       <td class="sn">${esc(e.tag_rastreio)}</td><td>${esc(tipoNome(e.tipo_codigo))}</td><td>${esc(e.fabricante)}${e.modelo ? '<span class="s">' + esc(e.modelo) + '</span>' : ''}</td>
       <td class="sn">${e.numero_serie ? esc(e.numero_serie) : '<span class="fl">' + esc(SITUACAO_SN[e.situacao_sn] || 'pendente') + '</span>'}</td>
       <td>${e.tag_local ? `<span class="sn">${esc(e.tag_local)}</span><span class="s">${esc(e.posicao_descricao || '')}</span>` : '<span class="fl">fora de posição</span>' + (e.local_armazenamento ? '<span class="s">📍 ' + esc(e.local_armazenamento) + '</span>' : '')}</td>
       <td class="rx">${esc(e.tag_consorcio || '—')}</td>
       <td><span class="s sit"><i style="--c:${esc(s.cor)}"></i>${esc(s.nome)}</span></td>
-      <td>${e.instalado_em ? fmtD(e.instalado_em) + (e.instalacao_data_estimada ? '<span class="s">estimada</span>' : '') : '—'}</td><td>${e.total_ocorrencias ? `${e.total_ocorrencias} (${e.ocorrencias_abertas})` : '—'}</td><td>${esc(e.nota_fiscal || '—')}</td></tr>`; }).join('')}
+      <td>${e.instalado_em ? fmtD(e.instalado_em) + (e.instalacao_data_estimada ? '<span class="s">estimada</span>' : '') : '—'}</td><td>${e.total_ocorrencias ? `${e.total_ocorrencias} (${e.ocorrencias_abertas})` : '—'}</td><td>${esc(e.nota_fiscal || '—')}</td>
+      <td>${doc ? `<span class="s sit"><i style="--c:${esc(COR_STATUS_DOC[dst])}"></i>${esc(ROTULO_STATUS_DOC[dst])}</span>` : '<span class="fl">n/a</span>'}</td></tr>`; }).join('')}
     </tbody></table>`;
 
+  const rotuloLinhas = pr.modo === 'posicao' ? 'posições' : pr.modo === 'ocorrencia' ? 'ocorrências' : pr.modo === 'documentacao' ? 'peças (doc. técnica)' : 'equipamentos';
   S.ultimoRel = { pr, linhas, descFiltros, eqPorId };
   const obra = S.obraAtual;
   return moldura('relatorio', `
@@ -135,7 +164,7 @@ async function telaRelatorio() {
         <button class="bt" data-csv>⬇ Excel (CSV)</button><button class="bt pri" data-pdf>🖨 Gerar PDF</button></div>
       <div class="sub">Escolha os filtros; o PDF e o Excel saem exatamente com o que está na tela.</div>
       <div class="filtros-rel">
-        ${sel('modo', 'Relatório por', [['posicao','Posição (conjunto)'],['equipamento','Equipamento (peça)'],['ocorrencia','Ocorrência']])}
+        ${sel('modo', 'Relatório por', [['posicao','Posição (conjunto)'],['equipamento','Equipamento (peça)'],['ocorrencia','Ocorrência'],['documentacao','Documentação técnica (FD/Databook)']])}
         ${sel('g', 'Galeria', [['','Todas'], ...galerias.map(g => [g, 'Galeria ' + g])])}
         ${sel('f', 'Filtro', [['','Todos'], ...filtrosN.map(n => [String(n), (pr.g || 'Filtro ') + String(n).padStart(2,'0')])])}
         ${pr.modo === 'ocorrencia' ? sel('toc', 'Tipo de ocorrência', [['','Todos'], ...tiposOc.map(t => [t.codigo, t.nome])]) : ''}
@@ -163,8 +192,8 @@ async function telaRelatorio() {
     </div>
     <div class="so-impressao" style="font-weight:700;font-size:12px">1. Resumo quantitativo</div>
     <div class="rel-kpis">${kp.map(([n,l]) => `<div><b>${n}</b><span>${l}</span></div>`).join('')}</div>
-    <div class="so-impressao" style="font-weight:700;font-size:12px;margin-bottom:6px">2. Relação detalhada — ${linhas.length} ${pr.modo === 'posicao' ? 'posições' : pr.modo === 'ocorrencia' ? 'ocorrências' : 'equipamentos'}</div>
-    <div class="sub nao-imprimir" style="margin-bottom:6px">${linhas.length} ${pr.modo === 'posicao' ? 'posições' : pr.modo === 'ocorrencia' ? 'ocorrências' : 'equipamentos'} · ${esc(descFiltros)}</div>
+    <div class="so-impressao" style="font-weight:700;font-size:12px;margin-bottom:6px">2. Relação detalhada — ${linhas.length} ${rotuloLinhas}</div>
+    <div class="sub nao-imprimir" style="margin-bottom:6px">${linhas.length} ${rotuloLinhas} · ${esc(descFiltros)}</div>
     <div class="rel-wrap">${linhas.length ? tabela : '<div class="vazio">Nenhum registro com esses filtros.</div>'}</div>
     ${(() => { const a = assinaturas().filter(x => x.cargo.trim());
       return a.length ? `<div class="so-impressao assin" style="--n:${a.length}">${a.map(x => `<div>${x.nome.trim() ? `<b>${esc(x.nome)}</b>` : '<b>&nbsp;</b>'}${esc(x.cargo)}<div class="dt">Data: ____/____/______</div></div>`).join('')}</div>` : ''; })()}`);
@@ -201,7 +230,9 @@ function exportarCSV() {
        'Hoje: posição','Hoje: local (fora de posição)','Status atual','Título','Descrição','Ação tomada','Responsável']
     : pr.modo === 'posicao'
     ? ['Galeria','Filtro','Item','Posição','Nível','TAG local','TAG CEDAE','Válvula SN','Válvula status','Válvula fabricante','Atuador SN','Atuador status','Atuador fabricante','Redutor SN','Redutor status','Redutor fabricante','Situação','Falta','Ocorrências abertas']
-    : ['TAG rastreio','Tipo','Fabricante','Modelo','SN','Situação SN','TAG local','Posição','Local (fora de posição)','TAG CEDAE','Status','Instalado em','Data estimada','Ocorrências','Ocorrências abertas','Nota fiscal','Garantia até'];
+    : pr.modo === 'documentacao'
+    ? ['TAG rastreio','Tipo','Fabricante','SN','Documento','Status','Data','Observação','TAG local','Local (fora de posição)']
+    : ['TAG rastreio','Tipo','Fabricante','Modelo','SN','Situação SN','TAG local','Posição','Local (fora de posição)','TAG CEDAE','Status','Instalado em','Data estimada','Ocorrências','Ocorrências abertas','Nota fiscal','Garantia até','Doc. técnica'];
   const rows = linhas.map(x => pr.modo === 'ocorrencia'
     ? (e => [x.codigo_oc, x.tipo_nome, GRAV[x.gravidade] || x.gravidade, x.situacao === 'ENCERRADA' ? 'Encerrada' : x.situacao === 'EM_ANDAMENTO' ? 'Em andamento' : 'Aberta',
         x.data_a_confirmar ? '' : fmtD(x.data_ocorrencia), x.data_a_confirmar ? 'Sim' : 'Não', x.encerrada_em ? fmtD(x.encerrada_em) : '',
@@ -212,9 +243,13 @@ function exportarCSV() {
     ? [x.galeria, x.filtro, x.item, x.descricao, x.nivel, x.tag_local, x.tag_consorcio,
        ...peca(x,'valvula'), x.valvula_fabricante, ...peca(x,'atuador'), x.atuador_fabricante, ...peca(x,'redutor'), x.redutor_fabricante,
        SIT_POS[situacaoPos(x)][0], x.tipos_pendentes.map(tipoNome).join(', '), x.ocorrencias_abertas]
+    : pr.modo === 'documentacao'
+    ? [x.tag_rastreio, tipoNome(x.tipo_codigo), x.fabricante, x.numero_serie, DOC_TECNICO_NOME[DOC_TECNICO_POR_TIPO[x.tipo_codigo]], ROTULO_STATUS_DOC[x.doc_tecnico_status || 'pendente'],
+       x.doc_tecnico_recebido_em ? fmtD(x.doc_tecnico_recebido_em) : '', x.doc_tecnico_obs || '', x.tag_local || '', x.tag_local ? '' : (x.local_armazenamento || '')]
     : [x.tag_rastreio, tipoNome(x.tipo_codigo), x.fabricante, x.modelo, x.numero_serie, x.numero_serie ? 'Informado' : (SITUACAO_SN[x.situacao_sn] || 'Pendente'),
        x.tag_local, x.posicao_descricao, x.tag_local ? '' : (x.local_armazenamento || ''), x.tag_consorcio, stInfo(x.status_codigo).nome, x.instalado_em ? fmtD(x.instalado_em) : '', x.instalado_em ? (x.instalacao_data_estimada ? 'Sim' : 'Não') : '',
-       x.total_ocorrencias, x.ocorrencias_abertas, x.nota_fiscal, x.garantia_ate ? fmtD(x.garantia_ate) : '']);
+       x.total_ocorrencias, x.ocorrencias_abertas, x.nota_fiscal, x.garantia_ate ? fmtD(x.garantia_ate) : '',
+       DOC_TECNICO_POR_TIPO[x.tipo_codigo] ? ROTULO_STATUS_DOC[x.doc_tecnico_status || 'pendente'] : 'n/a']);
   const cel = v => { const t = String(v ?? ''); return /[;"\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
   const txt = [[`Relatório consolidado de equipamentos — ${S.obraAtual?.nome || ''}`], [`Emitido em ${fmtDH(new Date().toISOString())} por ${emitidoPor()} — Filtros: ${descFiltros}`], [], cab, ...rows]
     .map(r => r.map(cel).join(';')).join('\r\n');

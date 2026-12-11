@@ -13,6 +13,7 @@ let selecaoDoc = new Set();
 
 const ROTULO_STATUS_DOC = { pendente:'Pendente', parcial:'Parcial', recebido:'Recebido' };
 const TAG_STATUS_DOC = { pendente:'bad', parcial:'warn', recebido:'ok' };
+const COR_STATUS_DOC = { pendente:'#dc2626', parcial:'#d97706', recebido:'#16a34a' };
 
 async function telaDocumentacao() {
   await carregarPosicoes();
