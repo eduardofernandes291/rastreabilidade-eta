@@ -44,7 +44,11 @@ async function telaEstoque() {
     <div class="sub">Peças recebidas e ainda não instaladas, retiradas ou em manutenção.</div>
     <div class="chips"><a class="chip ${!filtroLocal ? 'on' : ''}" href="#/estoque">Todos os locais (${todosFora.length})</a>${Object.entries(porLocal).sort().map(([k, n]) =>
       `<a class="chip ${filtroLocal === k ? 'on' : ''}" href="#/estoque?local=${encodeURIComponent(k)}">📍 ${esc(k)} (${n})</a>`).join('')}</div>
-    ${porTipo.map(([t, l]) => `<h2>${esc(t.nome)} (${l.length})</h2><div class="lista">${l.map(linhaEquip).join('')}</div>`).join('') || '<div class="lista" style="margin-top:14px"><div class="vazio">Nenhuma peça fora de posição.</div></div>'}`);
+    ${porTipo.length ? porTipo.map(([t, l]) => `
+      <details${l.length <= 5 ? ' open' : ''}>
+        <summary class="nivel"><span class="seta">▸</span>${esc(t.nome)} · ${l.length} peça(s)</summary>
+        <div class="lista">${l.map(linhaEquip).join('')}</div>
+      </details>`).join('') : '<div class="lista" style="margin-top:14px"><div class="vazio">Nenhuma peça fora de posição.</div></div>'}`);
 }
 function abrirReceber() {
   const tipos = S.ref.tipos;
