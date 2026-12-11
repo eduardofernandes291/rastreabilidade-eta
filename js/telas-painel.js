@@ -108,8 +108,11 @@ async function telaPainel() {
   const kpi = (n, de, l, cls='') => `<div class="kpi ${cls}"><div class="n">${n}${de != null ? ` <small>/ ${de}</small>` : ''}</div><div class="l">${l}</div>${de ? barra(Math.round(n*100/de)) : ''}</div>`;
   const temAtencao = defeito.length || semSn.length || (S.ocAbertas ?? 0) > 0;
   // "Peças com defeito" agrupadas por galeria, para o técnico escanear a sua área primeiro.
+  // Obs.: o rótulo do grupo sem galeria é de propósito diferente do KPI "peças fora de
+  // posição (estoque)" ao lado — aqui é só o recorte de quais peças COM DEFEITO estão
+  // sem posição, não o total geral de peças fora de posição.
   const defeitoPorGaleria = {};
-  defeito.forEach(e => { const g = e.galeria || 'Fora de posição (estoque)'; (defeitoPorGaleria[g] ||= []).push(e); });
+  defeito.forEach(e => { const g = e.galeria || 'Com defeito, sem posição'; (defeitoPorGaleria[g] ||= []).push(e); });
   const gruposDefeito = Object.keys(defeitoPorGaleria).sort();
   return moldura('painel', `
     <h1>Painel</h1><div class="sub">${pos.length} posições · ${r.inst} de ${r.prev} peças instaladas (${r.pct}%)</div>
@@ -126,11 +129,12 @@ async function telaPainel() {
         <a href="#/ocorrencias" style="color:inherit;text-decoration:none;display:block">${kpi(S.ocAbertas ?? 0, null, 'Ocorrências abertas', S.ocAbertas ? 'aviso' : '')}</a>
         <a href="#/documentacao" style="color:inherit;text-decoration:none;display:block">${kpi(docPendente, null, 'Doc. técnica pendente/parcial', docPendente ? 'aviso' : '')}</a>
       </div>
-      ${defeito.length ? gruposDefeito.map(g => `
+      ${defeito.length ? `<div class="sub" style="margin-top:10px">Peças com defeito / aguardando manutenção, por local:</div>
+      ${gruposDefeito.map(g => `
         <details${defeitoPorGaleria[g].length <= 5 ? ' open' : ''}>
-          <summary class="nivel"><span class="seta">▸</span>${g === 'Fora de posição (estoque)' ? g : 'Galeria ' + esc(g)} · ${defeitoPorGaleria[g].length} peça(s)</summary>
+          <summary class="nivel"><span class="seta">▸</span>${g === 'Com defeito, sem posição' ? g : 'Galeria ' + esc(g)} · ${defeitoPorGaleria[g].length} peça(s)</summary>
           <div class="lista">${defeitoPorGaleria[g].map(linhaEquip).join('')}</div>
-        </details>`).join('') : ''}
+        </details>`).join('')}` : ''}
     </div>
     <h2>Galerias</h2>
     <div class="grade">${galerias.map(g => {
