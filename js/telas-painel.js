@@ -7,7 +7,8 @@ function moldura(ativo, conteudo) {
   const obra = S.obraAtual;
   const primeiraGaleria = encodeURIComponent((S.posicoes || []).find(p => p.galeria)?.galeria || 'A');
   const links = [['#/','Painel','▦','painel','Painel'],['#/g/'+primeiraGaleria,'Filtros','◫','filtros','Filtros'],['#/busca','Buscar','⌕','busca','Buscar'],
-    ['#/ocorrencias','Ocorrências','⚠','ocorrencias','Ocorr.'],['#/estoque','Estoque','▤','estoque','Estoque'],['#/relatorio','Relatório','▣','relatorio','Relat.'],['#/conta','Conta','◉','conta','Conta']];
+    ['#/ocorrencias','Ocorrências','⚠','ocorrencias','Ocorr.'],['#/estoque','Estoque','▤','estoque','Estoque'],['#/documentacao','Documentação','📄','documentacao','Doc.'],
+    ['#/relatorio','Relatório','▣','relatorio','Relat.'],['#/conta','Conta','◉','conta','Conta']];
   const multiplas = (S.ref.obras || []).length > 1;
   const idObra = multiplas
     ? `<select class="obra-sel" data-obra-sel aria-label="Obra atual">${S.ref.obras.map(o => `<option value="${esc(o.codigo)}" ${o.codigo === obra?.codigo ? 'selected' : ''}>${esc(o.nome)}</option>`).join('')}</select>`

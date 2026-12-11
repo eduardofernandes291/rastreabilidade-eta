@@ -21,6 +21,7 @@ async function rotear() {
     else if (partes[0] === 'e') html = await telaEquip(partes[1]);
     else if (partes[0] === 'busca') html = await telaBusca();
     else if (partes[0] === 'estoque') html = await telaEstoque();
+    else if (partes[0] === 'documentacao') html = await telaDocumentacao();
     else if (partes[0] === 'conta') html = await telaConta();
     else if (partes[0] === 'relatorio') html = await telaRelatorio();
     else if (partes[0] === 'ocorrencias') html = await telaOcorrencias();
@@ -41,7 +42,7 @@ async function rotear() {
 }
 
 document.addEventListener('click', async ev => {
-  const t = ev.target.closest('[data-ir],[data-registrar],[data-acao],[data-chip],[data-receber],[data-senha],[data-sair],[data-pdf],[data-csv],[data-assin-padrao],[data-nome],[data-oc-foto],[data-oc-encerrar],[data-oc-data],[data-backup],[data-novo-tipo],[data-novo-modelo],[data-conferir],[data-importar-massa]');
+  const t = ev.target.closest('[data-ir],[data-registrar],[data-acao],[data-chip],[data-receber],[data-senha],[data-sair],[data-pdf],[data-csv],[data-assin-padrao],[data-nome],[data-oc-foto],[data-oc-encerrar],[data-oc-data],[data-backup],[data-novo-tipo],[data-novo-modelo],[data-conferir],[data-importar-massa],[data-doc-chip],[data-doc-marcar],[data-doc-cobranca]');
   if (!t) return;
   if ('pdf' in t.dataset) return window.print();
   if ('importarMassa' in t.dataset) return abrirImportacaoMassa();
@@ -52,6 +53,14 @@ document.addEventListener('click', async ev => {
   if ('novoTipo' in t.dataset) return novoTipoOcorrencia();
   if ('novoModelo' in t.dataset) return novoModelo();
   if (t.dataset.conferir) { const [cg, cn] = t.dataset.conferir.split('|'); return abrirConferencia(cg, cn); }
+  if (t.dataset.docChip) { const [k, v] = t.dataset.docChip.split('|'); filtroDoc[k] = v || ''; return rotear(); }
+  if (t.dataset.docMarcar) return marcarDocTecnico([...selecaoDoc], t.dataset.docMarcar === 'recebido').catch(e => toast(msgErro(e)));
+  if (t.dataset.docCobranca) {
+    const fabricante = t.dataset.docCobranca;
+    const eqTudo = equipDaObra(await carregarEquip());
+    const pendentes = eqTudo.filter(e => DOC_TECNICO_POR_TIPO[e.tipo_codigo] && e.fabricante === fabricante && !e.doc_tecnico_recebido_em);
+    return abrirCobranca(fabricante, pendentes);
+  }
   if ('nome' in t.dataset) return modal('Alterar meu nome', `<div data-erro></div>
       <div class="info">É o nome que aparece nos relatórios, nas instalações e no histórico de alterações.</div>
       <div class="campo"><label>Nome</label><input name="nome" value="${esc(S.perfil.nome)}" maxlength="80" required placeholder="Ex.: Eduardo Fernandes"></div>`,
@@ -103,6 +112,12 @@ document.addEventListener('toggle', ev => { if (ev.target.classList?.contains('a
 document.addEventListener('change', async ev => {
   const obraSel = ev.target.closest('[data-obra-sel]');
   if (obraSel) { trocarObra(obraSel.value); return; }
+  if ('docCheck' in ev.target.dataset) { ev.target.checked ? selecaoDoc.add(ev.target.value) : selecaoDoc.delete(ev.target.value); return rotear(); }
+  if ('docSelTodos' in ev.target.dataset) {
+    const caixas = [...document.querySelectorAll('[data-doc-check]')];
+    caixas.forEach(c => { ev.target.checked ? selecaoDoc.add(c.value) : selecaoDoc.delete(c.value); });
+    return rotear();
+  }
   const of = ev.target.closest('[data-ocf]');
   if (of) { const u = new URLSearchParams(location.hash.split('?')[1] || ''); if (of.value) u.set(of.dataset.ocf, of.value); else u.delete(of.dataset.ocf);
     location.hash = '#/ocorrencias?' + u.toString(); return; }

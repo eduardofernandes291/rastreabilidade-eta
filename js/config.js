@@ -24,6 +24,13 @@ const ROTULO_CAMPO = {
   vazao_m3h:'Vazão (m³/h)', pressao_mbar:'Pressão (mbar)', diametro_dn:'Diâmetro (DN)'
 };
 const SITUACAO_SN = { PENDENTE:'Pendente (não conferido)', ILEGIVEL:'Placa ilegível', SEM_PLACA:'Sem placa (caiu/ausente)' };
+/* Documentação técnica de qualidade exigida do fabricante, por tipo de peça.
+   Atuador/Redutor → FD (Ficha de Dados). Válvula → Databook. Tipos fora
+   deste mapa (hoje: SOPRADOR, OUTRO) não entram na tela de Documentação —
+   ainda não se exige nada deles (sopradores devem passar a exigir Databook
+   no futuro; é só adicionar aqui quando chegar a hora). */
+const DOC_TECNICO_POR_TIPO = { ATUADOR:'FD', REDUTOR:'FD', VALVULA:'DATABOOK' };
+const DOC_TECNICO_NOME = { FD:'Ficha de Dados (FD)', DATABOOK:'Databook' };
 const EVENTO = {
   INSTALACAO:['Instalação','#0ea5e9'], RETIRADA:['Retirada','#78716c'], OCORRENCIA:['Ocorrência','#dc2626'],
   SUBSTITUIDO_POR:['Substituído','#57534e'], SUBSTITUIU:['Substituição','#16a34a']

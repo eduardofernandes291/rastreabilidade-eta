@@ -23,6 +23,7 @@ const ARQUIVOS = [
   './js/telas-equipamento.js',
   './js/ocorrencias.js',
   './js/busca-estoque.js',
+  './js/documentacao.js',
   './js/relatorio.js',
   './js/conta.js',
   './js/roteador.js',
