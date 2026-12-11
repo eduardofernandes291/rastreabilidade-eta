@@ -6,7 +6,7 @@
    parte, em localStorage, pelo próprio app (veja js/dados.js). Este arquivo
    não decide nada sobre dados — só sobre o app conseguir abrir offline. */
 
-const CACHE = 'rastreio-shell-v3';
+const CACHE = 'rastreio-shell-v4';
 
 const ARQUIVOS = [
   './',
@@ -60,8 +60,16 @@ self.addEventListener('fetch', ev => {
   // Tenta buscar da internet primeiro (sempre a versão mais nova, assim que
   // o app for atualizado). Só usa a cópia salva se não conseguir buscar —
   // é aí que entra o funcionamento sem sinal.
+  //
+  // IMPORTANTE: fetch(ev.request) sozinho respeita o cache HTTP comum do
+  // navegador — se o arquivo foi servido antes com cabeçalho de cache longo,
+  // o navegador pode devolver a cópia antiga sem nem chegar à rede, mesmo
+  // com essa estratégia "network-first". Por isso recriamos o pedido com
+  // cache:'reload', que força ir à rede de verdade desta vez (e ainda
+  // atualiza o cache HTTP normal pra próxima).
+  const pedido = new Request(ev.request, { cache: 'reload' });
   ev.respondWith(
-    fetch(ev.request).then(novo => {
+    fetch(pedido).then(novo => {
       if (novo && novo.ok) caches.open(CACHE).then(c => c.put(ev.request, novo.clone()));
       return novo;
     }).catch(() => caches.match(ev.request))
